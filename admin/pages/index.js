@@ -1,5 +1,3 @@
-import '../node_modules/uikit/dist/css/uikit.min.css';
-import '../static/css/global.css';
 import { useState, useEffect, useCallback } from 'react';
 import { ensureInstalled, useRequiredUserConfig } from '../setup';
 import { fetchServices } from '../fetchers/services';

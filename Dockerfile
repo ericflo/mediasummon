@@ -1,4 +1,4 @@
-FROM golang:1.13-alpine
+FROM golang:1.26.12-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe
 
 # Set up the mediasummon dir, env, and default target
 ENV MEDIASUMMON_DIR /mediasummon

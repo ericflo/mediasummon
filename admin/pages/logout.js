@@ -1,5 +1,3 @@
-import '../node_modules/uikit/dist/css/uikit.min.css';
-import '../static/css/global.css';
 import { useEffect } from 'react';
 import { setAuthToken } from '../fetchers/common';
 import Router from 'next/router';

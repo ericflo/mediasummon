@@ -245,6 +245,17 @@ func attachAdminHTTPHandlers(mux *http.ServeMux, adminPath string, userConfigs [
 		}
 		csrfMiddleware := csrf.Protect(serviceConfig.CSRFSecret, opts...)
 		handler = csrfMiddleware(handler)
+		// Gorilla assumes HTTPS unless the server explicitly declares HTTP.
+		// A TLS-terminating proxy still uses the configured public scheme.
+		if !serviceConfig.IsHTTPS {
+			protected := handler
+			handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.TLS == nil {
+					r = csrf.PlaintextHTTPRequest(r)
+				}
+				protected.ServeHTTP(w, r)
+			})
+		}
 	}
 
 	return handler, nil

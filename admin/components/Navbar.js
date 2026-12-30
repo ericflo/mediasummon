@@ -5,17 +5,15 @@ function Logo() {
   return (
     <React.Fragment>
       <Link href="/">
-        <a>
           <img
             width="72"
             height="72"
             style={{padding: 8, marginLeft: 4}}
             src="/static/images/mediasummon-logo-transp.png"
             alt="Mediasummon Logo" />
-        </a>
       </Link>
-      <Link href="/">
-        <a className="uk-navbar-item uk-logo">Mediasummon</a>
+      <Link href="/" className="uk-navbar-item uk-logo">
+        Mediasummon
       </Link>
     </React.Fragment>
   );
@@ -31,12 +29,12 @@ function LoggedInNavbar(userConfig) {
         <ul className="uk-navbar-nav">
           <li>
             <Link href="/settings">
-              <a>Settings</a>
+              Settings
             </Link>
           </li>
           <li>
             <Link href="/logout">
-              <a>Logout</a>
+              Logout
             </Link>
           </li>
         </ul>
@@ -55,7 +53,7 @@ function LoggedOutNavbar() {
         <ul className="uk-navbar-nav">
           <li>
             <Link href="/login">
-              <a>Login</a>
+              Login
             </Link>
           </li>
         </ul>
