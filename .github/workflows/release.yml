@@ -1,66 +1,45 @@
-on: release
 name: mediasummon release workflow
+on:
+  release:
+    types: [published]
+
+permissions: {}
+
 jobs:
-  githubOfficialAction:
-    name: github official action
-    runs-on: ubuntu-latest
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
     steps:
-    - uses: actions/checkout@61b9e3751b92087fd0b06925ba6dd6314e06f089 # master
-    - name: build binaries
-      uses: ericflo/actions/golang-build@f55decd599d925d0ac29df5a698675a407d19a36 # master
-      with:
-        args: "windows/amd64 windows/386 linux/amd64 linux/386 linux/arm/5 linux/arm/6 linux/arm/7 darwin/amd64 darwin/386"
-    - name: upload windows/amd64 binary
-      uses: JasonEtco/upload-to-release@d648f1babf776de9cad881320bd9e9818fc3b262 # master
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        args: /github/workspace/.release/mediasummon_windows_amd64 application/octet-stream
-    - name: upload windows/386 binary
-      uses: JasonEtco/upload-to-release@d648f1babf776de9cad881320bd9e9818fc3b262 # master
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        args: /github/workspace/.release/mediasummon_windows_386 application/octet-stream
-    - name: upload linux/amd64 binary
-      uses: JasonEtco/upload-to-release@d648f1babf776de9cad881320bd9e9818fc3b262 # master
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        args: /github/workspace/.release/mediasummon_linux_amd64 application/octet-stream
-    - name: upload linux/386 binary
-      uses: JasonEtco/upload-to-release@d648f1babf776de9cad881320bd9e9818fc3b262 # master
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        args: /github/workspace/.release/mediasummon_linux_386 application/octet-stream
-    - name: upload darwin/amd64 binary
-      uses: JasonEtco/upload-to-release@d648f1babf776de9cad881320bd9e9818fc3b262 # master
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        args: /github/workspace/.release/mediasummon_darwin_amd64 application/octet-stream
-    - name: upload darwin/386 binary
-      uses: JasonEtco/upload-to-release@d648f1babf776de9cad881320bd9e9818fc3b262 # master
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        args: /github/workspace/.release/mediasummon_darwin_386 application/octet-stream
-    - name: upload linux/arm/5 binary
-      uses: JasonEtco/upload-to-release@d648f1babf776de9cad881320bd9e9818fc3b262 # master
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        args: /github/workspace/.release/mediasummon_linux_arm5 application/octet-stream
-    - name: upload linux/arm/6 binary
-      uses: JasonEtco/upload-to-release@d648f1babf776de9cad881320bd9e9818fc3b262 # master
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        args: /github/workspace/.release/mediasummon_linux_arm6 application/octet-stream
-    - name: upload linux/arm/7 binary
-      uses: JasonEtco/upload-to-release@d648f1babf776de9cad881320bd9e9818fc3b262 # master
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        args: /github/workspace/.release/mediasummon_linux_arm7 application/octet-stream
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version: '1.26.12'
+          cache: false
+      - run: go test -mod=readonly ./...
+      - run: sh scripts/release.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: binaries
+          path: .release/mediasummon_*
+          if-no-files-found: error
+          retention-days: 1
+  attach:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: binaries
+          path: binaries
+      - name: Attach compiled binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload --repo "$GITHUB_REPOSITORY" -- "$RELEASE_TAG" binaries/mediasummon_*

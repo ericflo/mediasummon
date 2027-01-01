@@ -1,0 +1,29 @@
+when:
+  - event: push
+    branch: master
+
+steps:
+  - name: test-and-cross-compile
+    image: localhost:32000/epsilon-ci-go:main-20261231103742-d05bb8726fe6@sha256:3692f714b792a0b8a9926f256c7f07f53a498dcf21c6c5b4d7bb65e1f3edc97d
+    commands:
+      - |-
+        set -eu
+        export HOME=/tmp/ci-home
+        mkdir -p "$HOME"
+        export GOPATH=/tmp/go GOCACHE=/tmp/build GOMODCACHE=/tmp/mod GOFLAGS=-buildvcs=false
+        go test -mod=readonly ./...
+        go vet -mod=readonly ./...
+        sh scripts/release.sh
+    backend_options:
+      kubernetes:
+        resources:
+          requests: {cpu: 150m, memory: 256Mi, ephemeral-storage: 256Mi}
+          limits: {cpu: "2", memory: 2Gi, ephemeral-storage: 6Gi}
+        securityContext:
+          runAsNonRoot: true
+          runAsUser: 1000
+          runAsGroup: 1000
+          fsGroup: 1000
+          seccompProfile: {type: RuntimeDefault}
+          allowPrivilegeEscalation: false
+          capabilities: {drop: [ALL]}
