@@ -127,8 +127,11 @@ Examples of this would be: `~/mediasummon`, `s3://bucketname`,
 `dropbox://Mediasummon`, `gdrive://Mediasummon`. The default default is
 `~/mediasummon`.
 
-**IS_DEBUG**: Set to `true` if you're just testing things out or working on
-Mediasummon itself, otherwise leave empty or set to `false`.
+**IS_DEBUG** defaults to `false`. Set it to `true` only for local development
+with Next on `http://localhost:3000` and the API on `http://localhost:5000`.
+The installed admin site uses same-origin requests and CSRF tokens in both modes.
+If upgrading an older installation, check its generated `.env` for
+`IS_DEBUG=true` and restrict the file to its owner (`chmod 600 .env`).
 
 **IS_HTTPS**: Set to `true` if you're hosting the http service securely as HTTPS,
 otherwise leave empty or set to `false`.

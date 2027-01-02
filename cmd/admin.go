@@ -10,6 +10,7 @@ import (
 	"io"
 	"io/ioutil"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -217,48 +218,41 @@ func attachAdminHTTPHandlers(mux *http.ServeMux, adminPath string, userConfigs [
 		mux.Handle(path, handler)
 	}
 
-	// Setup CORS
-	corsMiddleware := cors.New(cors.Options{
-		AllowOriginFunc: func(origin string) bool {
-			return true
-		},
+	// The shipped UI and API share an origin. Keep the token check even for
+	// old installations that wrote IS_DEBUG=true to their .env on first run.
+	opts := []csrf.Option{csrf.ErrorHandler(http.HandlerFunc(renderCORSFailure)), csrf.Secure(serviceConfig.IsHTTPS)}
+	protected := csrf.Protect(serviceConfig.CSRFSecret, opts...)(mux)
+	browser := http.NewCrossOriginProtection()
+
+	// The separate Next development server uses the API on localhost:5000.
+	// Never grant that origin access to a remote or TLS-terminated installation.
+	const devOrigin = "http://localhost:3000"
+	dev := cors.New(cors.Options{
+		AllowedOrigins:   []string{devOrigin},
 		AllowCredentials: true,
-		AllowedMethods: []string{
-			http.MethodHead,
-			http.MethodGet,
-			http.MethodPost,
-			http.MethodPut,
-			http.MethodPatch,
-			http.MethodDelete,
-		},
-		AllowedHeaders: []string{"*"},
-		ExposedHeaders: []string{"X-CSRF-Token"},
-		Debug:          false,
-	})
-	handler := corsMiddleware.Handler(mux)
+		AllowedMethods:   []string{"GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"},
+		AllowedHeaders:   []string{"Authorization", "Content-Type", "X-CSRF-Token"},
+		ExposedHeaders:   []string{"X-CSRF-Token"},
+	}).Handler(mux)
 
-	// Setup CSRF
-	if !serviceConfig.IsDebug {
-		opts := []csrf.Option{csrf.ErrorHandler(http.HandlerFunc(renderCORSFailure))}
-		if !serviceConfig.IsHTTPS {
-			opts = append(opts, csrf.Secure(false))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if serviceConfig.IsDebug && !serviceConfig.IsHTTPS && r.TLS == nil &&
+			r.Host == "localhost:5000" && r.Header.Get("Origin") == devOrigin {
+			host, _, err := net.SplitHostPort(r.RemoteAddr)
+			if err == nil && net.ParseIP(host).IsLoopback() {
+				dev.ServeHTTP(w, r)
+				return
+			}
 		}
-		csrfMiddleware := csrf.Protect(serviceConfig.CSRFSecret, opts...)
-		handler = csrfMiddleware(handler)
-		// Gorilla assumes HTTPS unless the server explicitly declares HTTP.
-		// A TLS-terminating proxy still uses the configured public scheme.
-		if !serviceConfig.IsHTTPS {
-			protected := handler
-			handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if r.TLS == nil {
-					r = csrf.PlaintextHTTPRequest(r)
-				}
-				protected.ServeHTTP(w, r)
-			})
+		if err := browser.Check(r); err != nil {
+			renderJSONErrorMessage(w, "Cross-origin request denied", http.StatusForbidden)
+			return
 		}
-	}
-
-	return handler, nil
+		if !serviceConfig.IsHTTPS && r.TLS == nil {
+			r = csrf.PlaintextHTTPRequest(r)
+		}
+		protected.ServeHTTP(w, r)
+	}), nil
 }
 
 // makeLoginHandler makes a login handler which handles http requests for auth

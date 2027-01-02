@@ -4,7 +4,6 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"fmt"
-	"io/ioutil"
 	"log"
 	"os"
 	"strconv"
@@ -57,7 +56,7 @@ func NewServiceConfig() *ServiceConfig {
 	} else {
 		sc.NumFetchers = int64(numFetchers)
 	}
-	sc.IsDebug = GetenvDefault("IS_DEBUG", "true") == "true"
+	sc.IsDebug = os.Getenv("IS_DEBUG") == "true"
 	sc.IsHTTPS = os.Getenv("IS_HTTPS") == "true"
 	sc.WebPort = GetenvDefault("PORT", constants.DefaultWebPort)
 	sc.CSRFSecret, _ = base64.StdEncoding.DecodeString(os.Getenv("CSRF_SECRET"))
@@ -94,7 +93,7 @@ func NewServiceConfig() *ServiceConfig {
 		if err != nil {
 			log.Println("Could not encode new .env dotfile for writing", err)
 		} else {
-			if err = ioutil.WriteFile(".env", []byte(encoded), 0644); err != nil {
+			if err = os.WriteFile(".env", []byte(encoded), 0600); err != nil {
 				log.Println("Could not write out new .env dotfile", err)
 			}
 		}
