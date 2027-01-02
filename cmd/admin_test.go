@@ -25,6 +25,21 @@ func TestAdminSameOriginPost(t *testing.T) {
 			if page.Code != http.StatusOK || token == "" {
 				t.Fatalf("login status %d, token present %t", page.Code, token != "")
 			}
+			// Preserve same-scheme access without trusting the other scheme
+			// on the same host, even with a valid token and cookie.
+			if scheme == "https" {
+				req := httptest.NewRequest("POST", origin+"/check", nil)
+				req.Header.Set("Origin", "http://localhost:5000")
+				req.Header.Set("X-CSRF-Token", token)
+				for _, c := range page.Result().Cookies() {
+					req.AddCookie(c)
+				}
+				res := httptest.NewRecorder()
+				handler.ServeHTTP(res, req)
+				if res.Code != http.StatusForbidden {
+					t.Errorf("insecure origin returned %d, want forbidden", res.Code)
+				}
+			}
 			for _, withToken := range []bool{true, false} {
 				req := httptest.NewRequest("POST", origin+"/check", nil)
 				req.Header.Set("Origin", origin)
